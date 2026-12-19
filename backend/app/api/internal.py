@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -16,7 +17,16 @@ from backend.app.crypto import decrypt_secret
 from backend.app.db import get_db
 from backend.app.deps import AuthContext, get_service_auth
 from backend.app.errors import ApiError
-from backend.app.models import Camera, DetectionZone, Event, MediaAsset, NotificationDelivery, TelegramSubscription, Tenant
+from backend.app.models import (
+    Camera,
+    DetectionZone,
+    Event,
+    MediaAsset,
+    NotificationDelivery,
+    TelegramLinkCode,
+    TelegramSubscription,
+    Tenant,
+)
 from backend.app.storage import save_media_file
 from services.camera.urls import build_rtsp_url
 from shared.contracts.api import CameraStatusUpdate, NotificationDelivered
@@ -41,8 +51,8 @@ async def ingest_event(
     except Exception as exc:
         raise ApiError("validation_error", "Invalid event payload", 422) from exc
     settings = get_settings()
-    if payload.source == EventSource.TEST and settings.is_production:
-        raise ApiError("invalid_request", "source=test is rejected in production", 400)
+    if payload.source == EventSource.TEST and not settings.allows_test_events:
+        raise ApiError("invalid_request", "source=test is rejected outside explicit test/development mode", 400)
     camera = db.get(Camera, payload.camera_id)
     if camera is None or camera.tenant_id != payload.tenant_id:
         raise ApiError("camera_not_found", "Camera not found", 404)
@@ -301,6 +311,8 @@ def internal_subscriptions(
 ) -> dict:
     if auth.service_name != "telegram-worker":
         raise ApiError("forbidden", "Only telegram-worker can read subscriptions", 403)
+    if auth.tenant_id is not None and auth.tenant_id != tenant_id:
+        raise ApiError("tenant_mismatch", "X-Tenant-ID does not match requested tenant", 403)
     rows = db.scalars(
         select(TelegramSubscription).where(
             TelegramSubscription.tenant_id == tenant_id, TelegramSubscription.is_active.is_(True)
@@ -320,4 +332,76 @@ def internal_subscriptions(
             }
             for s in rows
         ]
+    }
+
+
+class TelegramBindBody(BaseModel):
+    code: str
+    chat_id: str
+    chat_title: str | None = None
+
+
+@router.post("/telegram/bind")
+def bind_telegram_chat(
+    payload: TelegramBindBody,
+    auth: AuthContext = Depends(get_service_auth),
+    db: Session = Depends(get_db),
+) -> dict:
+    if auth.service_name != "telegram-worker":
+        raise ApiError("forbidden", "Only telegram-worker can bind chats", 403)
+    code = payload.code.strip()
+    chat_id = payload.chat_id.strip()
+    chat_title = payload.chat_title
+    if not code or not chat_id:
+        raise ApiError("validation_error", "code and chat_id are required", 422)
+    row = db.scalar(select(TelegramLinkCode).where(TelegramLinkCode.code == code))
+    now = datetime.now(timezone.utc)
+    if row is None or row.used:
+        raise ApiError("invalid_request", "Link code is invalid or already used", 400)
+    expires = row.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires < now:
+        raise ApiError("invalid_request", "Link code has expired", 400)
+    if auth.tenant_id is not None and auth.tenant_id != row.tenant_id:
+        raise ApiError("tenant_mismatch", "X-Tenant-ID does not match link code tenant", 403)
+    existing = db.scalar(
+        select(TelegramSubscription).where(
+            TelegramSubscription.tenant_id == row.tenant_id,
+            TelegramSubscription.chat_id == chat_id,
+        )
+    )
+    if existing:
+        existing.chat_title = str(chat_title) if chat_title else existing.chat_title
+        existing.is_active = True
+        existing.linked_at = now
+        subscription = existing
+    else:
+        subscription = TelegramSubscription(
+            tenant_id=row.tenant_id,
+            chat_id=chat_id,
+            chat_title=str(chat_title) if chat_title else None,
+            is_active=True,
+            linked_at=now,
+        )
+        db.add(subscription)
+        db.flush()
+    row.used = True
+    write_audit(
+        db,
+        action="telegram.bind",
+        tenant_id=row.tenant_id,
+        actor_type="service",
+        resource_type="telegram_subscription",
+        resource_id=str(subscription.id),
+        details={"chat_id": chat_id, "service": auth.service_name},
+    )
+    db.commit()
+    db.refresh(subscription)
+    return {
+        "ok": True,
+        "tenant_id": str(row.tenant_id),
+        "subscription_id": str(subscription.id),
+        "chat_id": subscription.chat_id,
+        "chat_title": subscription.chat_title,
     }

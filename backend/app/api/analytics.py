@@ -8,7 +8,7 @@ from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy.orm import Session
 
 from backend.app.db import get_db
-from backend.app.deps import AuthContext, require_tenant
+from backend.app.deps import AuthContext, require_tenant, require_tenant_or_telegram_worker
 from backend.app.errors import ApiError
 from backend.app.models import Report, Tenant
 from backend.app.reports import analytics_summary, get_or_create_report, tenant_day_bounds
@@ -28,7 +28,7 @@ def summary(
     from_: datetime | None = Query(default=None, alias="from"),
     to: datetime | None = None,
     camera_id: UUID | None = None,
-    auth: AuthContext = Depends(require_tenant),
+    auth: AuthContext = Depends(require_tenant_or_telegram_worker),
     db: Session = Depends(get_db),
 ) -> dict:
     tenant = _tenant(db, auth)
@@ -56,7 +56,7 @@ def _report_payload(report: Report, tenant: Tenant) -> dict:
 @router.get("/reports/daily")
 def daily_report(
     date_str: str = Query(..., alias="date"),
-    auth: AuthContext = Depends(require_tenant),
+    auth: AuthContext = Depends(require_tenant_or_telegram_worker),
     db: Session = Depends(get_db),
 ) -> dict:
     tenant = _tenant(db, auth)
@@ -70,7 +70,7 @@ def daily_report(
 @router.get("/reports/weekly")
 def weekly_report(
     week_start: str,
-    auth: AuthContext = Depends(require_tenant),
+    auth: AuthContext = Depends(require_tenant_or_telegram_worker),
     db: Session = Depends(get_db),
 ) -> dict:
     tenant = _tenant(db, auth)

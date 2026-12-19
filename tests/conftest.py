@@ -17,7 +17,7 @@ DB_PATH = TEST_ROOT / f"test_{uuid4().hex}.db"
 STORAGE = TEST_ROOT / "storage"
 STORAGE.mkdir(exist_ok=True)
 
-os.environ["VG_ENV"] = "development"
+os.environ["VG_ENV"] = "test"
 os.environ["VG_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
 os.environ["VG_SECRET_KEY"] = "test-secret-key-please-change-32b"
 os.environ["VG_CAMERA_CRED_KEY"] = "dGVzdC1jYW1lcmEtY3JlZC1rZXktMzJieXRlcyEh"
