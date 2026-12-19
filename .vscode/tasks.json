@@ -1,0 +1,16 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "pytest",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe -m pytest",
+      "group": "test"
+    },
+    {
+      "label": "alembic upgrade",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/alembic.exe -c backend/alembic.ini upgrade head"
+    }
+  ]
+}
