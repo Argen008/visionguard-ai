@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from backend.app.audit import write_audit
 from backend.app.config import get_settings
 from backend.app.db import get_db
-from backend.app.deps import AuthContext, get_current_user, require_tenant
+from backend.app.deps import AuthContext, get_current_user, get_service_auth, require_tenant
 from backend.app.errors import ApiError
 from backend.app.models import MediaAsset
 from shared.constants import SIGNED_URL_TTL_SECONDS
@@ -81,6 +81,15 @@ def _auth_media(
         if media is None:
             raise ApiError("media_not_found", "Media not found", 404)
         return media, None
+    service_token = request.headers.get("X-Service-Token")
+    service_name = request.headers.get("X-Service-Name")
+    if service_token or service_name:
+        auth = get_service_auth(service_token, service_name, request.headers.get("X-Tenant-ID"))
+        if auth.service_name != "telegram-worker":
+            raise ApiError("forbidden", "Only telegram-worker may download media with a service token", 403)
+        if auth.tenant_id is None:
+            raise ApiError("invalid_request", "telegram-worker must pass X-Tenant-ID", 400)
+        return _media_or_404(db, media_id, auth.tenant_id), auth
     auth = get_current_user(
         request,
         creds=None
@@ -110,10 +119,11 @@ def get_snapshot(
         action="media.view",
         tenant_id=media.tenant_id,
         actor_user_id=auth.user.id if auth and auth.user else None,
+        actor_type="service" if auth and auth.is_service else "user",
         resource_type="media",
         resource_id=str(media.id),
         request=request,
-        details={"kind": "snapshot"},
+        details={"kind": "snapshot", "service": auth.service_name} if auth and auth.is_service else {"kind": "snapshot"},
     )
     db.commit()
     return FileResponse(
@@ -144,10 +154,11 @@ def get_clip(
         action="media.view",
         tenant_id=media.tenant_id,
         actor_user_id=auth.user.id if auth and auth.user else None,
+        actor_type="service" if auth and auth.is_service else "user",
         resource_type="media",
         resource_id=str(media.id),
         request=request,
-        details={"kind": "clip"},
+        details={"kind": "clip", "service": auth.service_name} if auth and auth.is_service else {"kind": "clip"},
     )
     db.commit()
     file_size = path.stat().st_size

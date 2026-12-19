@@ -35,7 +35,10 @@ class AuthContext:
 def _parse_uuid(value: str | None) -> UUID | None:
     if not value:
         return None
-    return UUID(str(value))
+    try:
+        return UUID(str(value))
+    except ValueError as exc:
+        raise ApiError("invalid_request", "Invalid UUID in tenant header", 400) from exc
 
 
 def get_current_user(
@@ -115,3 +118,24 @@ def get_user_or_service(
     if x_service_token or x_service_name:
         return get_service_auth(x_service_token, x_service_name, x_tenant_id)
     return get_current_user(request, creds, db, x_tenant_id)
+
+
+def require_tenant_or_telegram_worker(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+    x_tenant_id: str | None = Header(default=None, alias="X-Tenant-ID"),
+    x_service_token: str | None = Header(default=None, alias="X-Service-Token"),
+    x_service_name: str | None = Header(default=None, alias="X-Service-Name"),
+) -> AuthContext:
+    """User JWT tenant scope, or telegram-worker service token scoped by X-Tenant-ID."""
+    if x_service_token or x_service_name:
+        auth = get_service_auth(x_service_token, x_service_name, x_tenant_id)
+        if auth.service_name != "telegram-worker":
+            raise ApiError("forbidden", "Only telegram-worker may use this route with a service token", 403)
+        if auth.tenant_id is None:
+            raise ApiError("invalid_request", "telegram-worker must pass X-Tenant-ID", 400)
+        request.state.auth = auth
+        return auth
+    auth = get_current_user(request, creds, db, x_tenant_id)
+    return require_tenant(auth)

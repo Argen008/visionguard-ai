@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from backend.app.audit import write_audit
 from backend.app.db import get_db
-from backend.app.deps import AuthContext, require_roles, require_tenant
+from backend.app.deps import AuthContext, require_tenant, require_tenant_or_telegram_worker
 from backend.app.errors import ApiError
 from backend.app.models import Camera, DetectionZone, Event
 from backend.app.pagination import clamp_page
@@ -82,7 +82,7 @@ def list_events(
 @router.get("/{event_id}", response_model=EventResponse)
 def get_event(
     event_id: UUID,
-    auth: AuthContext = Depends(require_tenant),
+    auth: AuthContext = Depends(require_tenant_or_telegram_worker),
     db: Session = Depends(get_db),
 ) -> EventResponse:
     event = _event_or_404(db, event_id, auth.tenant_id)
@@ -95,10 +95,11 @@ def acknowledge(
     event_id: UUID,
     payload: AcknowledgeRequest,
     request: Request,
-    auth: AuthContext = Depends(require_roles(Role.OPERATOR, Role.COMPANY_ADMIN, Role.SUPERADMIN)),
+    auth: AuthContext = Depends(require_tenant_or_telegram_worker),
     db: Session = Depends(get_db),
 ) -> EventResponse:
-    auth = require_tenant(auth)
+    if not auth.is_service and auth.role not in {Role.OPERATOR, Role.COMPANY_ADMIN, Role.SUPERADMIN}:
+        raise ApiError("role_required", "Insufficient role", 403)
     event = _event_or_404(db, event_id, auth.tenant_id)
     event.status = payload.status.value
     event.acknowledged_by = auth.user.id if auth.user else None
@@ -109,10 +110,11 @@ def acknowledge(
         action="event.acknowledge",
         tenant_id=auth.tenant_id,
         actor_user_id=auth.user.id if auth.user else None,
+        actor_type="service" if auth.is_service else "user",
         resource_type="event",
         resource_id=str(event.id),
         request=request,
-        details={"status": event.status},
+        details={"status": event.status, "service": auth.service_name} if auth.is_service else {"status": event.status},
     )
     db.commit()
     db.refresh(event)

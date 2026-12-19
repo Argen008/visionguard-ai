@@ -42,6 +42,11 @@ class Settings(BaseSettings):
         return self.env.lower() in {"production", "prod"}
 
     @property
+    def allows_test_events(self) -> bool:
+        """Synthetic source=test events are accepted only in explicit non-production modes."""
+        return self.env.lower() in {"development", "dev", "test", "testing"}
+
+    @property
     def storage_path(self) -> Path:
         return Path(self.storage_root)
 

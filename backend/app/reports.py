@@ -107,6 +107,9 @@ def build_report_data(db: Session, tenant: Tenant, start: datetime, end: datetim
         comparison = 100.0
     else:
         comparison = 0.0
+    acknowledged = sum(1 for event in events if event.status == "acknowledged")
+    false_positive = sum(1 for event in events if event.status == "false_positive")
+    unacknowledged = sum(1 for event in events if event.status == "new")
     data = {
         "total_events": len(events),
         "by_type": summary["by_type"],
@@ -114,6 +117,9 @@ def build_report_data(db: Session, tenant: Tenant, start: datetime, end: datetim
         "peak_hour": peak_hour,
         "camera_downtime": _offline_minutes(events),
         "comparison_previous_period_pct": comparison,
+        "acknowledged": acknowledged,
+        "false_positive": false_positive,
+        "unacknowledged": unacknowledged,
         "message": "Событий не зафиксировано" if not events else None,
     }
     return data

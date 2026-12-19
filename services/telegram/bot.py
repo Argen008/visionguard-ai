@@ -76,11 +76,6 @@ class BotHandlers:
         try:
             result = await self.backend.bind_chat(code=code, chat_id=str(chat_id), chat_title=chat_title)
         except BackendError as exc:
-            if exc.status_code == 404:
-                return (
-                    "Код получен, но Backend ещё не принимает привязку чата. "
-                    "Обратитесь к администратору VisionGuard."
-                )
             return f"Не удалось привязать чат: {exc}"
         tenant_raw = result.get("tenant_id")
         if tenant_raw:

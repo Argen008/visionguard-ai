@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.audit import write_audit
 from backend.app.crypto import decrypt_secret, encrypt_secret
 from backend.app.db import get_db
-from backend.app.deps import AuthContext, require_roles, require_tenant
+from backend.app.deps import AuthContext, require_roles, require_tenant, require_tenant_or_telegram_worker
 from backend.app.errors import ApiError
 from backend.app.models import Camera, DetectionZone
 from backend.app.pagination import clamp_page
@@ -57,10 +57,10 @@ def list_cameras(
     status: str | None = None,
     is_enabled: bool | None = None,
     vendor: str | None = None,
-    auth: AuthContext = Depends(require_tenant),
+    auth: AuthContext = Depends(require_tenant_or_telegram_worker),
     db: Session = Depends(get_db),
 ) -> dict:
-    if auth.role not in READ_ROLES:
+    if not auth.is_service and auth.role not in READ_ROLES:
         raise ApiError("role_required", "Insufficient role", 403)
     page, page_size = clamp_page(page, page_size)
     stmt = select(Camera).where(Camera.tenant_id == auth.tenant_id)
