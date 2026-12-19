@@ -29,6 +29,8 @@ dependencies = [
     "onnxruntime>=1.19.0",
     "onvif-zeep>=0.2.12",
     "python-dotenv>=1.0.1",
+    "aiogram>=3.13.0",
+    "apscheduler>=3.10.4",
 ]
 
 [project.optional-dependencies]
