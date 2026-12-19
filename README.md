@@ -161,7 +161,7 @@ Integration tests live in `tests/integration/` and use synthetic frames marked `
 pip install -e ".[postgres]"
 ```
 
-Set `VG_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/visionguard`, set `VG_ENV=production`, and run `alembic -c backend\alembic.ini upgrade head`. In production, `POST /api/v1/internal/events` rejects `source="test"`.
+Set `VG_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/visionguard`, set `VG_ENV=production`, and run `alembic -c backend\alembic.ini upgrade head`. Outside `development`/`test`, startup raises `ValueError` if `VG_SECRET_KEY`, service tokens, bootstrap password, media signing key, or `VG_CAMERA_CRED_KEY` are empty, default, or weak. In production, `POST /api/v1/internal/events` rejects `source="test"`.
 
 ## Repository layout
 

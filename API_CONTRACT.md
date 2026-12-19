@@ -434,7 +434,7 @@
 Если `source = "test"` и сервер работает в production-режиме → `400 invalid_request`.
 
 ### 6.8 Internal camera config — `GET /api/v1/internal/cameras/config`
-Для camera-/cv-worker: список активных камер с **расшифрованными только для воркера** параметрами подключения и зонами. Передаётся только по localhost; ответ не логируется.
+Только для `camera-worker`: список активных камер с **расшифрованными только для camera-worker** параметрами подключения и зонами. Обязателен `X-Tenant-ID`, кроме явно включённого single-tenant local runner (`VG_INTERNAL_ALLOW_UNSCOPED_CAMERA_CONFIG=true`). `cv-worker` и `telegram-worker` получают `403`. Передаётся только по localhost; ответ не логируется.
 
 ### 6.9 Internal camera status — `POST /api/v1/internal/cameras/{camera_id}/status`
 Camera-worker сообщает состояние:
@@ -836,7 +836,7 @@ Frontend использует только REST `/api/v1` из разделов 
 | GET | `/api/v1/media/{media_id}/clip` | все роли тенанта |
 | GET | `/api/v1/media/{media_id}/signed-url` | все роли тенанта |
 | POST | `/api/v1/internal/events` | service (cv-worker, camera-worker) |
-| GET | `/api/v1/internal/cameras/config` | service (camera-worker, cv-worker) |
+| GET | `/api/v1/internal/cameras/config` | service (camera-worker only; requires `X-Tenant-ID`) |
 | POST | `/api/v1/internal/cameras/{camera_id}/status` | service (camera-worker) |
 | GET | `/api/v1/internal/notifications/pending` | service (telegram-worker) |
 | POST | `/api/v1/internal/notifications/{event_id}/delivered` | service (telegram-worker) |

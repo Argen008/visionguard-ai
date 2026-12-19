@@ -1,8 +1,8 @@
 # VisionGuard AI — PROJECT STATUS
 
 **Обновлено:** 19.12.2026 (UTC)
-**Текущая фаза:** **Phase 1–6 реализованы; Phase 7A QA/E2E выполнена в этой ветке; Phase 7B Security Audit и Phase 8 Release не закрыты**
-**Активные агенты разработки:** Agent 6 (QA & Integration) на ветке `cursor/phase6-qa-integration-7d64`; Agent 7 параллельно работает в `security/`
+**Текущая фаза:** **Phase 7 завершена (0 Critical, 0 High, чистые коммерческие лицензии). Репозиторий готов к Phase 8 Release.**
+**Активные агенты разработки:** Agent 3 + Agent 7 (Security Hardening & Release Prep) на ветке `cursor/security-hardening-release-prep-ad6d`
 **Руководитель:** AI Project Manager / Software Architect (PM)
 
 ---
@@ -20,7 +20,9 @@
 | Phase 5 Frontend | Реализовано |
 | Phase 6 Integration | Реализовано: Telegram↔Backend, bind, tenant scope, E2E |
 | Phase 7A QA | E2E, report math, CPU smoke, Windows launch scripts |
-| Автотесты Python | `python -m pytest` → **90 passed**, 0 failed |
+| Phase 7B Security | Аудит выполнен; VG-SEC-001/002/003 исправлены; **0 Critical, 0 High** |
+| Лицензии | `python security/check_licenses.py` → exit 0, коммерчески чистые |
+| Автотесты Python | `python -m pytest` → **121 passed**, 0 failed, 0 xfailed |
 | Автотесты Frontend | `npm test` → **8 passed**, 0 failed; `npm run build` успешен |
 | Alembic | SQLite MVP, `0001_initial` |
 | Публикация веб-приложения | Не выполнялась (по заданию) |
@@ -34,11 +36,11 @@
 | **PM / Wave 0** | done | Контракты Pydantic v2, enums, error envelope | — |
 | **Camera** | done (код + unit-тесты) | RTSP URL Hikvision/Dahua/ONVIF/generic, reconnect, health, ONVIF | Проверка на реальном регистраторе владельца |
 | **CV** | done (код + unit-тесты) | PersonDetector, YOLOX/RT-DETR, tracker, zone rules, snapshot/clip | Скачать веса YOLOX-Nano на машине владельца |
-| **Backend** | done + Phase 6 seams | JWT/RBAC, ingest, media, reports; telegram-worker service token + `POST /internal/telegram/bind` | PDF-экспорт упрощён |
+| **Backend** | done + Phase 7 hardening | JWT/RBAC, ingest, media confinement, production secret checks, camera-worker-only config | PDF-экспорт упрощён |
 | **Telegram** | done | aiogram 3, alerts, reports, bind через Backend | Живая доставка без токена бота в этой среде не проверялась |
 | **Frontend** | done | Dashboard, камеры, зоны, события, аналитика, Telegram settings | Проверка владельцем на Windows 11 |
-| **QA** | Phase 7A done | 90 pytest, E2E CV→Backend→Telegram, report math, Linux CI CPU smoke | Реальный RTSP-поток и Windows 11 hardware bench — владелец |
-| **Security** | parallel | Agent 7 аудирует `security/` | Полный аудит Phase 7B |
+| **QA** | Phase 7A done | pytest, E2E CV→Backend→Telegram, report math, Linux CI CPU smoke | Реальный RTSP-поток и Windows 11 hardware bench — владелец |
+| **Security** | Phase 7B done | 0 Critical, 0 High; VG-SEC-001/002/003 Fixed / Remediated; лицензии чистые | Medium/Low backlog; Windows 11 hardening checklist владельца |
 
 ---
 
@@ -52,7 +54,7 @@
 - [x] **Phase 5 — Frontend Dashboard**
 - [x] **Phase 6 — Integration**
 - [x] **Phase 7A — QA и E2E Verification**
-- [ ] **Phase 7B — Security Audit** (Agent 7, каталог `security/`)
+- [x] **Phase 7B — Security Audit** (0 Critical, 0 High, clean commercial licenses)
 - [ ] **Phase 8 — Release**
 
 ---
@@ -71,34 +73,52 @@
 
 ---
 
-## 5. Фактические результаты тестов (19.12.2026)
+## 5. Phase 7B security remediation
+
+| ID | Severity | Status | Fix |
+|---|---|---|---|
+| VG-SEC-001 | High | Fixed / Remediated | `_resolve_path` удерживает файл внутри `VG_STORAGE_ROOT` через `.resolve()` и `is_relative_to`; `..` и абсолютный escape → 403/404 |
+| VG-SEC-002 | High | Fixed / Remediated | Вне development/test старт отвергает дефолтные/слабые `VG_SECRET_KEY`, service tokens, bootstrap password, media signing key и пустой `VG_CAMERA_CRED_KEY` |
+| VG-SEC-003 | High | Fixed / Remediated | `/internal/cameras/config` только для `camera-worker`; обязательный `X-Tenant-ID`; `cv-worker` → 403; cross-tenant config не отдаётся |
+
+Medium VG-SEC-004…007 и Low VG-SEC-008…014 остаются в `security/SECURITY_AUDIT.md` как рекомендации и не блокируют Phase 8.
+
+---
+
+## 6. Фактические результаты тестов (19.12.2026)
+
+```
+python security/check_licenses.py
+OK: no ultralytics / AGPL / GPL packages or licenses found.
+# exit 0
+```
 
 ```
 python -m pytest
-........................................................................ [ 80%]
-..................                                                       [100%]
-90 passed, 1 warning in 12.00s
+........................................................................ [ 59%]
+.................................................                        [100%]
+121 passed, 1 warning in 19.86s
 ```
 
-Состав: 44 Wave 0/2/3 + 33 Telegram + 13 новых integration/QA = **90**.
+Состав: 90 прежних pytest + 31 security (включая регрессии VG-SEC-001/002/003) = **121 passed**, 0 failed, 0 xfailed.
+
+```
+python -m pytest security/test_security.py --tb=short -ra
+31 passed
+```
 
 ```
 cd frontend && npm ci && npm run build && npm test
+✓ built
 Test Files  4 passed (4)
 Tests  8 passed (8)
 ```
 
-CPU smoke (**Linux CI**, synthetic stub detector + tracker + zone rule, **не** замер Windows 11 / реального YOLOX):
-
-```
-frames=40 elapsed_s=0.0155 synthetic_fps=2576.07 avg_latency_ms=0.373 p95_latency_ms=0.402 events=12
-```
-
-Эти цифры описывают только дешёвый stub-конвейер в CI. Их нельзя выдавать за FPS YOLOX-Nano на целевом Windows 11 CPU.
+CPU smoke (**Linux CI**, synthetic stub detector + tracker + zone rule, **не** замер Windows 11 / реального YOLOX) остаётся измерением Phase 7A и не выдаётся за FPS YOLOX-Nano на целевом Windows 11 CPU.
 
 ---
 
-## 6. Ошибки
+## 7. Ошибки
 
 | # | Дата | Описание | Статус |
 |---|---|---|---|
@@ -106,10 +126,13 @@ frames=40 elapsed_s=0.0155 synthetic_fps=2576.07 avg_latency_ms=0.373 p95_latenc
 | 2 | 19.12.2026 | Line-cross не срабатывал при касании линии | closed |
 | 3 | 19.12.2026 | Telegram worker не мог читать камеры/отчёты и подтверждать события без user JWT | closed in Phase 6 |
 | 4 | 19.12.2026 | `/internal/telegram/bind` отсутствовал | closed in Phase 6 |
+| 5 | 19.12.2026 | VG-SEC-001 media path escape from `VG_STORAGE_ROOT` | closed in Phase 7 |
+| 6 | 19.12.2026 | VG-SEC-002 production accepted default secrets | closed in Phase 7 |
+| 7 | 19.12.2026 | VG-SEC-003 camera config leaked RTSP credentials without least privilege / tenant scope | closed in Phase 7 |
 
 ---
 
-## 7. Интеграционные проблемы
+## 8. Интеграционные проблемы
 
 | # | Дата | Описание | Статус |
 |---|---|---|---|
@@ -119,13 +142,15 @@ frames=40 elapsed_s=0.0155 synthetic_fps=2576.07 avg_latency_ms=0.373 p95_latenc
 
 ---
 
-## 8. Известные риски
+## 9. Известные риски
 
 Клипы MVP пишутся через OpenCV `mp4v` fallback, если нет encoded remux. Лицензию FFmpeg внутри wheel OpenCV подтверждает Agent 7. Скрипты `scripts/run_local.ps1` / `run_local.bat` рассчитаны на Windows 11; в этой Linux CI среде они не исполнялись.
 
+Перед production-стартом владелец задаёт уникальные секреты из `.env.example` и выполняет чеклист `security/SECURITY_AUDIT.md` §11.
+
 ---
 
-## 9. Журнал лицензионных решений
+## 10. Журнал лицензионных решений
 
 | # | Дата | Решение | Статус |
 |---|---|---|---|
@@ -134,29 +159,30 @@ frames=40 elapsed_s=0.0155 synthetic_fps=2576.07 avg_latency_ms=0.373 p95_latenc
 | L3 | 19.12.2026 | ONNX Runtime + OpenCV headless | Применено |
 | L4 | 19.12.2026 | Собственный ByteTrack-style IoU tracker | Применено |
 | L7 | 19.12.2026 | Реестр зависимостей | `security/licenses/DEPENDENCIES.md` (Agent 7) |
+| L8 | 19.12.2026 | Повторный `python security/check_licenses.py` после remediation | exit 0, clean commercial licenses |
 
-Новых зависимостей в Phase 6/7A не добавлялось.
+Новых зависимостей в Phase 7 не добавлялось.
 
 ---
 
-## 10. Интеграционные контрольные точки
+## 11. Интеграционные контрольные точки
 
 | Gate | Статус |
 |---|---|
 | G0 | Документы Phase 1 в репозитории |
 | G1 | Код Camera/CV готов; реальный поток регистратора не проверялся в этой среде |
-| G2 | `POST /api/v1/internal/events` принимает события; `/internal/cameras/config` отдаёт конфиг |
+| G2 | `POST /api/v1/internal/events` принимает события; `/internal/cameras/config` отдаёт конфиг только `camera-worker` с tenant scope |
 | G3 | Daily/weekly reports считаются из БД; Telegram форматирует ответы Backend |
 | G4 | Frontend собирается и проходит 8 тестов |
 | G5 | E2E: synthetic TEST frame → CV stub → ingest → SQLite → reports → Telegram ack → audit |
-| G6 | QA 7A зелёный; security audit 7B ещё у Agent 7 |
-| G7 | Не начат |
+| G6 | QA 7A зелёный; security 7B закрыт: 0 Critical, 0 High, лицензии чистые |
+| G7 | Phase 8 Release — следующий шаг, приёмка владельцем |
 
 ---
 
-## 11. Следующие действия
+## 12. Следующие действия
 
-1. Владелец: Windows 11 + `scripts/run_local.ps1`, реальный Hikvision/Dahua, `python scripts/download_yolox_nano.py`.
-2. Задать `VG_TELEGRAM_BOT_TOKEN` и проверить `/start VG-...` на живом боте.
-3. Дождаться Phase 7B Security & License Audit в `security/`.
+1. Phase 8: сборка под Windows 11, документация установки, `THIRD_PARTY_LICENSES`, тег `v0.1.0-mvp`.
+2. Владелец: Windows 11 + `scripts/run_local.ps1`, реальный Hikvision/Dahua, `python scripts/download_yolox_nano.py`.
+3. Задать уникальные production-секреты и `VG_TELEGRAM_BOT_TOKEN`, проверить `/start VG-...` на живом боте.
 4. Не публиковать веб-приложение до приёмки.

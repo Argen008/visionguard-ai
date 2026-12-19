@@ -1,12 +1,12 @@
 # VisionGuard AI — аудит безопасности (Phase 7B)
 
-**Роль:** Agent 7 — Security & License Engineer  
-**Ветка:** `cursor/security-license-audit-fae7`  
-**База:** `main` (`1094390`)  
+**Роль:** Agent 3 + Agent 7 — Security Hardening & Release Prep  
+**Ветка:** `cursor/security-hardening-release-prep-ad6d`  
+**База:** `main` (`c750fef`, после merge PR #4 и PR #5)  
 **Дата:** 19.12.2026 (UTC)  
 **Область:** код `backend/`, `services/camera/`, `services/cv/`, `services/telegram/`, `frontend/`, `shared/`  
 **Метод:** чтение исходников + прогон реального FastAPI-приложения через `security/test_security.py`  
-**Ограничение:** этот PR меняет только `security/`. Исправления в чужих модулях не вносились.
+**Статус remediation:** VG-SEC-001, VG-SEC-002 и VG-SEC-003 исправлены в `backend/` и закрыты регрессионными тестами.
 
 Все пункты ниже проверены по коду. Если поведение воспроизведено запросом к приложению, это указано явно.
 
@@ -25,17 +25,17 @@
 - AES-GCM для паролей камер;
 - пароль камеры не возвращается публичным API.
 
-Релиз блокируют **высокие** находки: отсутствие канонизации пути медиа, отсутствие отказа от секретов по умолчанию в production, выдача расшифрованных RTSP URL внутренним воркерам без обязательного tenant-scope.
+Высокие находки VG-SEC-001, VG-SEC-002 и VG-SEC-003 **Fixed / Remediated**. Открытых Critical и High нет. Medium и Low остаются в backlog и не блокируют Phase 8.
 
 | Severity | Количество |
 |---|---|
 | Critical | 0 |
-| High | 3 |
+| High | 0 |
 | Medium | 4 |
 | Low | 7 |
 
-Автотесты: `python -m pytest security/test_security.py` → **15 passed, 1 xfailed**.  
-XFail относится к VG-SEC-001 и подтверждает реальный дефект в `backend/`.
+Автотесты: `python -m pytest security/test_security.py` → **31 passed**, 0 failed, 0 xfailed.  
+Полный репозиторий: `python -m pytest` → **121 passed**, 0 failed, 0 xfailed.
 
 ---
 
@@ -134,7 +134,7 @@ XFail относится к VG-SEC-001 и подтверждает реальн�
 
 Проверено тестом `test_cross_tenant_cannot_read_or_modify_cameras_zones_events_media_reports`: Tenant B получает `404` на чтение/изменение/acknowledge/export объектов Tenant A; список камер и событий A не содержит объектов B; audit B не содержит `camera.create` камеры A.
 
-Отдельно: `GET /api/v1/internal/cameras/config` без `X-Tenant-ID` отдаёт камеры всех тенантов — см. VG-SEC-003. Это внутренний контур, не пользовательский IDOR.
+`GET /api/v1/internal/cameras/config` доступен только `camera-worker` и требует `X-Tenant-ID` (VG-SEC-003, Fixed / Remediated).
 
 ---
 
@@ -166,7 +166,7 @@ XFail относится к VG-SEC-001 и подтверждает реальн�
 - `backend/app/audit.py` вычищает ключи, содержащие `password` / `token` / `secret`.
 - Аудит `camera.create` пишет только `name` и `host`.
 
-Расшифрованный RTSP URL с паролем уходит только во внутренний `GET /internal/cameras/config` — см. VG-SEC-003.
+Расшифрованный RTSP URL с паролем уходит только во внутренний `GET /internal/cameras/config` для `camera-worker` с tenant-scope (VG-SEC-003, Fixed / Remediated).
 
 ---
 
@@ -182,7 +182,7 @@ XFail относится к VG-SEC-001 и подтверждает реальн�
 - каталог `storage/` не смонтирован как static files;
 - путь при ingest строится из UUID (`backend/app/storage.py`), пользовательский filename не используется.
 
-Отрицательный контроль: `_resolve_path` не удерживает файл внутри `VG_STORAGE_ROOT` — см. VG-SEC-001.
+`_resolve_path` канонизирует путь через `.resolve()` и отклоняет выход за `VG_STORAGE_ROOT` (VG-SEC-001, Fixed / Remediated).
 
 `retention_days` хранится у тенанта, фоновой очистки медиа в коде нет — см. VG-SEC-007.
 
@@ -216,7 +216,7 @@ XFail относится к VG-SEC-001 и подтверждает реальн�
 
 Все секреты читаются из `VG_*` (`backend/app/config.py`, `.env.example`). `.env` указан в `.gitignore`. В репозитории нет закоммиченных `.env`, `.pem`, `.key`.
 
-Проблема: у секретов есть рабочие значения по умолчанию, и production-старт их не отвергает — см. VG-SEC-002.
+Вне `development`/`test` старт отвергает пустые, дефолтные и слабые секреты (VG-SEC-002, Fixed / Remediated). Режимы `development` и `test` по-прежнему принимают локальные значения для SQLite MVP и pytest.
 
 `services/telegram/config.py` при отсутствии `VG_SERVICE_TOKEN_TELEGRAM` подставляет `dev-telegram-token` (строка 72).
 
@@ -230,68 +230,49 @@ XFail относится к VG-SEC-001 и подтверждает реальн�
 
 ### High
 
+Нет открытых High. VG-SEC-001, VG-SEC-002 и VG-SEC-003 закрыты.
+
 #### VG-SEC-001 — выход за каталог хранения медиа при подмене `storage_path`
 
 - **Severity:** High
-- **Файлы:** `backend/app/api/media.py`, строки 39–49
-- **Суть:** `_resolve_path` принимает относительный путь с `..` и абсолютный путь. Проверка `"tenant_id" in str(path)` обходится, если UUID тенанта просто присутствует в строке пути. `Path.resolve()` и проверка `is_relative_to(storage_root)` отсутствуют.
-- **Воспроизведение (подтверждено):**
-  1. Создать камеру и событие со snapshot от имени Tenant A.
-  2. Записать файл вне storage, например `<runtime>/outside-secret.txt` с содержимым `TOP-SECRET-OUTSIDE`.
-  3. В БД выставить `media_assets.storage_path = "<tenant_a_id>/../../outside-secret.txt"`.
-  4. `GET /api/v1/media/{media_id}/snapshot` с JWT Tenant A возвращает `200` и тело `TOP-SECRET-OUTSIDE`.
-  5. Абсолютный путь `<runtime>/abs-<tenant_a_id>-secret.txt` тоже отдаётся с `200`.
-- **Ограничение эксплуатации:** публичный API не позволяет клиенту задать `storage_path`; ingest пишет путь сам. Дефект проявляется при порче БД, будущем коде записи пути или компрометации internal ingest. Защита в глубину для видеоархива отсутствует.
-- **Тест:** `test_poisoned_media_storage_path_cannot_escape_storage_root` помечен `xfail` (strict).
-- **URL-traversal** вида `/media/../../etc/passwd` отвергается из-за UUID-типа `media_id` (`404`/`422`) — тест `test_media_path_traversal_in_url_is_rejected` проходит.
-- **Исправление (Agent 3):**
+- **Status:** Fixed / Remediated
+- **Файлы:** `backend/app/api/media.py` (`_resolve_path`)
+- **Суть исходного дефекта:** `_resolve_path` принимал относительный путь с `..` и абсолютный путь. Проверка `"tenant_id" in str(path)` обходилась, если UUID тенанта просто присутствовал в строке пути.
+- **Исправление:**
   1. `root = settings.storage_path.resolve()`.
-  2. `candidate = (root / media.storage_path).resolve()`; абсолютный `storage_path` принимать только если он уже внутри `root`.
-  3. Отклонять путь, если `not candidate.is_relative_to(root)` (Python 3.12) либо `root not in candidate.parents and candidate != root`.
-  4. Дополнительно проверять, что первый сегмент относительного пути равен `str(media.tenant_id)`.
-  5. Добавить регрессионный тест на `..` и абсолютный путь.
+  2. Относительный путь резолвится как `(root / storage_path).resolve()`; абсолютный путь принимается только если после `resolve()` он уже внутри `root`.
+  3. Путь отклоняется с `403`, если `not candidate.is_relative_to(root)` или кандидат совпадает с самим корнем.
+  4. Первый сегмент относительно `root` должен быть равен `str(media.tenant_id)`.
+  5. Регрессия: `test_poisoned_media_storage_path_cannot_escape_storage_root` проверяет `..` и абсолютный путь; маркер `xfail` снят.
+- **URL-traversal** вида `/media/../../etc/passwd` по-прежнему отвергается из-за UUID-типа `media_id` (`404`/`422`).
 
 #### VG-SEC-002 — production не отвергает секреты по умолчанию
 
-- **Severity:** High (становится Critical, если production запущен с этими значениями)
-- **Файлы:**
-  - `backend/app/config.py`, строки 24–35
-  - `backend/app/crypto.py`, строки 19–21
-  - `backend/app/bootstrap.py`, строки 16–30
-  - `backend/app/main.py` — нет проверки секретов на startup
-  - `services/telegram/config.py`, строка 72
-- **Значения по умолчанию, подтверждённые `Settings()` без env:**
-  - `secret_key = "dev-only-change-me"`
-  - `camera_cred_key = ""` → ключ выводится из `secret_key`
-  - `service_token_cv/camera/telegram = "dev-*-token"`
-  - `bootstrap_superadmin_password = "ChangeMeNow!123"`
-  - `media_signing_key = "dev-media-signing-key"`
-- **Суть:** `is_production` используется только чтобы отвергнуть `source=test` при ingest. Приложение стартует в `VG_ENV=production` с предсказуемыми JWT/service/media секретами. Зная дефолтный `VG_SECRET_KEY`, можно подписать access token любого пользователя.
-- **Воспроизведение:**
-  1. Не задавать `VG_SECRET_KEY` / `VG_SERVICE_TOKEN_*` / `VG_MEDIA_SIGNING_KEY`.
-  2. Запустить backend.
-  3. Подписать JWT секретом `dev-only-change-me` либо вызвать `/internal/*` с `dev-cv-token`.
-- **Исправление:** при `settings.is_production` завершать старт, если любой из секретов пуст, равен дефолту или короче 32 байт; запретить bootstrap-пароль из `.env.example`; требовать явный `VG_CAMERA_CRED_KEY`.
+- **Severity:** High
+- **Status:** Fixed / Remediated
+- **Файлы:** `backend/app/config.py` (`Settings.validate_runtime_secrets`), `backend/app/main.py` (`create_app`)
+- **Суть исходного дефекта:** приложение стартовало вне development с предсказуемыми JWT/service/media секретами.
+- **Исправление:** если `VG_ENV` не входит в `{development, dev, test, testing}`, `get_settings()` и startup поднимают `ValueError`, когда любой из секретов пуст, равен дефолту/placeholder или (для ключей и service token) короче 32 символов:
+  - `VG_SECRET_KEY`
+  - `VG_SERVICE_TOKEN_CV` / `VG_SERVICE_TOKEN_CAMERA` / `VG_SERVICE_TOKEN_TELEGRAM`
+  - `VG_BOOTSTRAP_SUPERADMIN_PASSWORD`
+  - `VG_MEDIA_SIGNING_KEY`
+  - `VG_CAMERA_CRED_KEY` (также принимается alias `VG_CAMERA_ENCRYPTION_KEY`)
+- Режимы `development` и `test` сохраняют локальные значения по умолчанию для SQLite MVP и pytest.
+- Регрессии: `test_production_rejects_each_default_secret`, `test_production_accepts_strong_custom_secrets`, `test_development_and_test_modes_allow_default_secrets`, `test_create_app_rejects_production_default_secrets`.
 
 #### VG-SEC-003 — внутренний config отдаёт RTSP URL с паролем, tenant-фильтр необязателен
 
 - **Severity:** High
-- **Файл:** `backend/app/api/internal.py`, строки 146–202
-- **Суть:**
-  - `GET /api/v1/internal/cameras/config` расшифровывает username/password и кладёт их в `rtsp_url`.
-  - Фильтр `Camera.tenant_id` применяется только если передан `X-Tenant-ID` (строки 153–155). Без заголовка возвращаются камеры **всех** тенантов.
-  - Endpoint доступен не только `camera-worker`, но и `cv-worker` (строка 151), хотя CV получает кадры, а не обязан знать RTSP-пароль.
-- **Воспроизведение (подтверждено):**
-  1. Создать камеру с паролем `camera-secret`.
-  2. `GET /api/v1/internal/cameras/config` с заголовками `X-Service-Name: camera-worker`, `X-Service-Token: <token>` **без** `X-Tenant-ID`.
-  3. Ответ `200`, в `items[].rtsp_url` присутствует plaintext-пароль.
-  4. Тот же результат с токеном `cv-worker`.
-- **Пользовательский JWT** на этот путь получает `401` (проверено). `telegram-worker` получает `403`.
+- **Status:** Fixed / Remediated
+- **Файл:** `backend/app/api/internal.py` (`GET /cameras/config`)
+- **Суть исходного дефекта:** endpoint расшифровывал RTSP-учётные данные для `cv-worker` и без обязательного tenant-фильтра.
 - **Исправление:**
-  1. Требовать `X-Tenant-ID` либо явно выдавать полный список только camera-worker в доверенной сети.
-  2. Не отдавать RTSP URL / пароль `cv-worker`.
-  3. В production ограничить `/api/v1/internal/*` localhost / allowlist.
-  4. Сравнивать service token через `hmac.compare_digest`.
+  1. Только `camera-worker` читает `/api/v1/internal/cameras/config`; `cv-worker` и `telegram-worker` получают `403`.
+  2. `X-Tenant-ID` обязателен; без него ответ `400`. Исключение — явный single-tenant local runner: `VG_INTERNAL_ALLOW_UNSCOPED_CAMERA_CONFIG=true`.
+  3. Выборка всегда фильтруется по tenant, поэтому конфиг чужого тенанта не возвращается.
+- Регрессии: `test_cv_worker_cannot_read_internal_camera_config`, `test_camera_config_requires_tenant_and_blocks_cross_tenant`.
+- Рекомендации про localhost allowlist для `/internal/*` и `hmac.compare_digest` остаются в Medium/Low / hardening checklist и не входят в закрытие этой High-находки.
 
 ### Medium
 
@@ -390,7 +371,7 @@ XFail относится к VG-SEC-001 и подтверждает реальн�
 
 1. Задать уникальные `VG_SECRET_KEY`, `VG_CAMERA_CRED_KEY`, `VG_MEDIA_SIGNING_KEY`, `VG_SERVICE_TOKEN_CV`, `VG_SERVICE_TOKEN_CAMERA`, `VG_SERVICE_TOKEN_TELEGRAM` (≥ 32 случайных байт). Не оставлять значения из `.env.example`.
 2. Сменить `VG_BOOTSTRAP_SUPERADMIN_PASSWORD` до первого старта; после создания администратора убрать bootstrap-пароль из окружения службы.
-3. Выставить `VG_ENV=production`. Не запускать production, пока Agent 3 не добавит отказ от дефолтных секретов (VG-SEC-002).
+3. Выставить `VG_ENV=production`. Старт теперь завершается `ValueError`, пока секреты остаются дефолтными или слабыми (VG-SEC-002 закрыт).
 4. Слушать `127.0.0.1` либо внутренний интерфейс; наружу — только reverse proxy с TLS (IIS / nginx / Caddy). Не публиковать порт 8000 в интернет.
 5. Ограничить `/api/v1/internal/*` loopback. Camera/CV/Telegram workers запускать как службы Windows под отдельной учётной записью без интерактивного входа.
 6. ACL на каталоги:
@@ -417,8 +398,10 @@ python security/check_licenses.py
 # OK: no ultralytics / AGPL / GPL packages or licenses found.
 
 python -m pytest security/test_security.py --tb=short -ra
-# 15 passed, 1 xfailed
-# XFAIL test_poisoned_media_storage_path_cannot_escape_storage_root — VG-SEC-001
+# 31 passed
+
+python -m pytest
+# 121 passed, 0 failed, 0 xfailed
 ```
 
-Исправления VG-SEC-001…007 должен внести владелец `backend/` (Agent 3) отдельным PR. После исправления VG-SEC-001 снять `xfail` с соответствующего теста.
+VG-SEC-001, VG-SEC-002 и VG-SEC-003 закрыты. Medium VG-SEC-004…007 и Low VG-SEC-008…014 остаются рекомендациями и не блокируют Phase 8 при текущем вердикте **0 Critical, 0 High**.

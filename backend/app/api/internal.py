@@ -158,8 +158,11 @@ def camera_config(
     auth: AuthContext = Depends(get_service_auth),
     db: Session = Depends(get_db),
 ) -> dict:
-    if auth.service_name not in {"cv-worker", "camera-worker"}:
-        raise ApiError("forbidden", "Service cannot read camera config", 403)
+    if auth.service_name != "camera-worker":
+        raise ApiError("forbidden", "Only camera-worker can read camera config", 403)
+    settings = get_settings()
+    if auth.tenant_id is None and not settings.internal_allow_unscoped_camera_config:
+        raise ApiError("invalid_request", "camera-worker must pass X-Tenant-ID", 400)
     stmt = select(Camera).where(Camera.is_enabled.is_(True))
     if auth.tenant_id:
         stmt = stmt.where(Camera.tenant_id == auth.tenant_id)

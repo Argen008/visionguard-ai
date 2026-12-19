@@ -13,22 +13,25 @@ from fastapi.testclient import TestClient
 # Configure environment before importing the application.
 TEST_ROOT = Path(__file__).resolve().parent / "_runtime"
 TEST_ROOT.mkdir(exist_ok=True)
-DB_PATH = TEST_ROOT / f"test_{uuid4().hex}.db"
 STORAGE = TEST_ROOT / "storage"
 STORAGE.mkdir(exist_ok=True)
 
-os.environ["VG_ENV"] = "test"
-os.environ["VG_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
-os.environ["VG_SECRET_KEY"] = "test-secret-key-please-change-32b"
-os.environ["VG_CAMERA_CRED_KEY"] = "dGVzdC1jYW1lcmEtY3JlZC1rZXktMzJieXRlcyEh"
-os.environ["VG_SERVICE_TOKEN_CV"] = "test-cv-token"
-os.environ["VG_SERVICE_TOKEN_CAMERA"] = "test-camera-token"
-os.environ["VG_SERVICE_TOKEN_TELEGRAM"] = "test-telegram-token"
-os.environ["VG_STORAGE_ROOT"] = str(STORAGE)
-os.environ["VG_BOOTSTRAP_SUPERADMIN_EMAIL"] = "root@example.kg"
-os.environ["VG_BOOTSTRAP_SUPERADMIN_PASSWORD"] = "RootPass!123"
-os.environ["VG_MEDIA_SIGNING_KEY"] = "test-media-signing-key"
-os.environ["VG_LOGIN_RATE_LIMIT"] = "1000"
+if os.environ.get("VG_PYTEST_CONFIGURED") != "1":
+    DB_PATH = TEST_ROOT / f"test_{uuid4().hex}.db"
+    os.environ["VG_ENV"] = "test"
+    os.environ["VG_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
+    os.environ["VG_SECRET_KEY"] = "test-secret-key-please-change-32b"
+    os.environ["VG_CAMERA_CRED_KEY"] = "dGVzdC1jYW1lcmEtY3JlZC1rZXktMzJieXRlcyEh"
+    os.environ["VG_SERVICE_TOKEN_CV"] = "test-cv-token"
+    os.environ["VG_SERVICE_TOKEN_CAMERA"] = "test-camera-token"
+    os.environ["VG_SERVICE_TOKEN_TELEGRAM"] = "test-telegram-token"
+    os.environ["VG_STORAGE_ROOT"] = str(STORAGE)
+    os.environ["VG_BOOTSTRAP_SUPERADMIN_EMAIL"] = "root@example.kg"
+    os.environ["VG_BOOTSTRAP_SUPERADMIN_PASSWORD"] = "RootPass!123"
+    os.environ["VG_MEDIA_SIGNING_KEY"] = "test-media-signing-key"
+    os.environ["VG_LOGIN_RATE_LIMIT"] = "1000"
+else:
+    DB_PATH = Path(os.environ["VG_DATABASE_URL"].removeprefix("sqlite:///"))
 
 from backend.app.config import get_settings  # noqa: E402
 
@@ -44,12 +47,12 @@ from backend.app.db import SessionLocal  # noqa: E402
 @pytest.fixture(scope="session", autouse=True)
 def _prepare_db() -> Generator[None, None, None]:
     configure_engine(os.environ["VG_DATABASE_URL"])
-    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
-    Base.metadata.drop_all(bind=engine)
-    if DB_PATH.exists():
-        DB_PATH.unlink()
+    if os.environ.get("VG_PYTEST_CONFIGURED") != "1":
+        Base.metadata.drop_all(bind=engine)
+        if DB_PATH.exists():
+            DB_PATH.unlink()
 
 
 @pytest.fixture()

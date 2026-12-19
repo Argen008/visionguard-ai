@@ -45,7 +45,7 @@ dev = [
 include = ["shared*", "services*", "backend*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "security"]
 pythonpath = ["."]
 addopts = "-q --strict-markers"
 filterwarnings = [
