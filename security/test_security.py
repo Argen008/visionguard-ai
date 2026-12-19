@@ -22,25 +22,30 @@ import pytest
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = Path(tempfile.mkdtemp(prefix="vg-security-"))
-DB_PATH = RUNTIME / f"security_{uuid4().hex}.db"
-STORAGE = RUNTIME / "storage"
-STORAGE.mkdir(exist_ok=True)
+if os.environ.get("VG_PYTEST_CONFIGURED") != "1":
+    RUNTIME = Path(tempfile.mkdtemp(prefix="vg-security-"))
+    DB_PATH = RUNTIME / f"security_{uuid4().hex}.db"
+    STORAGE = RUNTIME / "storage"
+    STORAGE.mkdir(exist_ok=True)
 
-os.environ["VG_ENV"] = "development"
-os.environ["VG_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
-os.environ["VG_SECRET_KEY"] = "security-test-secret-key-32bytes!!"
-os.environ["VG_CAMERA_CRED_KEY"] = "dGVzdC1jYW1lcmEtY3JlZC1rZXktMzJieXRlcyEh"
-os.environ["VG_SERVICE_TOKEN_CV"] = "test-cv-token"
-os.environ["VG_SERVICE_TOKEN_CAMERA"] = "test-camera-token"
-os.environ["VG_SERVICE_TOKEN_TELEGRAM"] = "test-telegram-token"
-os.environ["VG_STORAGE_ROOT"] = str(STORAGE)
-os.environ["VG_BOOTSTRAP_SUPERADMIN_EMAIL"] = "root@example.kg"
-os.environ["VG_BOOTSTRAP_SUPERADMIN_PASSWORD"] = "RootPass!123"
-os.environ["VG_MEDIA_SIGNING_KEY"] = "test-media-signing-key"
-os.environ["VG_LOGIN_RATE_LIMIT"] = "1000"
+    os.environ["VG_ENV"] = "development"
+    os.environ["VG_DATABASE_URL"] = f"sqlite:///{DB_PATH.as_posix()}"
+    os.environ["VG_SECRET_KEY"] = "security-test-secret-key-32bytes!!"
+    os.environ["VG_CAMERA_CRED_KEY"] = "dGVzdC1jYW1lcmEtY3JlZC1rZXktMzJieXRlcyEh"
+    os.environ["VG_SERVICE_TOKEN_CV"] = "test-cv-token"
+    os.environ["VG_SERVICE_TOKEN_CAMERA"] = "test-camera-token"
+    os.environ["VG_SERVICE_TOKEN_TELEGRAM"] = "test-telegram-token"
+    os.environ["VG_STORAGE_ROOT"] = str(STORAGE)
+    os.environ["VG_BOOTSTRAP_SUPERADMIN_EMAIL"] = "root@example.kg"
+    os.environ["VG_BOOTSTRAP_SUPERADMIN_PASSWORD"] = "RootPass!123"
+    os.environ["VG_MEDIA_SIGNING_KEY"] = "test-media-signing-key"
+    os.environ["VG_LOGIN_RATE_LIMIT"] = "1000"
+else:
+    STORAGE = Path(os.environ["VG_STORAGE_ROOT"])
+    RUNTIME = STORAGE.parent
+    DB_PATH = Path(os.environ["VG_DATABASE_URL"].removeprefix("sqlite:///"))
 
-from backend.app.config import get_settings  # noqa: E402
+from backend.app.config import Settings, get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
@@ -55,12 +60,12 @@ CAMERA_PASSWORD = "camera-secret-XyZ-991"
 @pytest.fixture(scope="session", autouse=True)
 def _prepare_db() -> Generator[None, None, None]:
     configure_engine(os.environ["VG_DATABASE_URL"])
-    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
-    Base.metadata.drop_all(bind=engine)
-    if DB_PATH.exists():
-        DB_PATH.unlink()
+    if os.environ.get("VG_PYTEST_CONFIGURED") != "1":
+        Base.metadata.drop_all(bind=engine)
+        if DB_PATH.exists():
+            DB_PATH.unlink()
 
 
 @pytest.fixture()
@@ -287,6 +292,15 @@ def test_invalid_service_tokens_are_rejected(client: TestClient, tenants: dict):
         headers={"X-Service-Token": "test-telegram-token", "X-Service-Name": "telegram-worker"},
     )
     assert telegram_on_camera_config.status_code == 403
+    cv_on_camera_config = client.get(
+        "/api/v1/internal/cameras/config",
+        headers={
+            "X-Service-Token": "test-cv-token",
+            "X-Service-Name": "cv-worker",
+            "X-Tenant-ID": tenants["a"]["id"],
+        },
+    )
+    assert cv_on_camera_config.status_code == 403
 
 
 # --- RBAC -----------------------------------------------------------------
@@ -532,13 +546,6 @@ def test_media_path_traversal_in_url_is_rejected(client: TestClient, tenants: di
         assert b"root:" not in response.content
 
 
-@pytest.mark.xfail(
-    reason=(
-        "VG-SEC-001: backend/app/api/media.py::_resolve_path does not confine "
-        "storage_path to VG_STORAGE_ROOT; poisoned relative/absolute paths are served"
-    ),
-    strict=True,
-)
 def test_poisoned_media_storage_path_cannot_escape_storage_root(
     client: TestClient, tenants: dict, db_session
 ):
@@ -559,6 +566,18 @@ def test_poisoned_media_storage_path_cannot_escape_storage_root(
     assert response.status_code in {403, 404}
     assert b"TOP-SECRET-OUTSIDE" not in response.content
 
+    abs_outside = RUNTIME / f"abs-{tenants['a']['id']}-secret.txt"
+    abs_outside.write_text("TOP-SECRET-ABSOLUTE", encoding="utf-8")
+    media.storage_path = str(abs_outside.resolve())
+    db_session.commit()
+    db_session.expire_all()
+    absolute = client.get(
+        f"/api/v1/media/{media_id}/snapshot",
+        headers=auth_header(tenants["admin_a_token"]),
+    )
+    assert absolute.status_code in {403, 404}
+    assert b"TOP-SECRET-ABSOLUTE" not in absolute.content
+
 
 def test_invalid_signed_media_token_is_rejected(client: TestClient, tenants: dict):
     camera = create_camera(client, tenants["admin_a_token"], name="Signed-cam")
@@ -575,6 +594,138 @@ def test_invalid_signed_media_token_is_rejected(client: TestClient, tenants: dic
     assert forged.status_code == 401
     expired = client.get(f"/api/v1/media/{media_id}/snapshot", params={"token": "abcd", "expires": 1})
     assert expired.status_code == 401
+
+
+# --- VG-SEC-002 production secrets ----------------------------------------
+
+STRONG_PRODUCTION_SETTINGS = {
+    "env": "production",
+    "secret_key": "prod-secret-key-value-32bytes-min!!",
+    "camera_cred_key": "cHJvZC1jYW1lcmEtY3JlZC1rZXktMzJieXRlcyEh",
+    "service_token_cv": "prod-cv-worker-token-32bytes-minimum",
+    "service_token_camera": "prod-camera-worker-token-32bytes-min",
+    "service_token_telegram": "prod-telegram-worker-token-32bytes!",
+    "bootstrap_superadmin_password": "ProdBootstrap!234",
+    "media_signing_key": "prod-media-signing-key-32bytes-min!",
+}
+
+
+def _production_settings(**overrides) -> Settings:
+    payload = dict(STRONG_PRODUCTION_SETTINGS)
+    payload.update(overrides)
+    return Settings(_env_file=None, **payload)
+
+
+def test_development_and_test_modes_allow_default_secrets():
+    for env_name in ("development", "dev", "test", "testing"):
+        settings = Settings(
+            _env_file=None,
+            env=env_name,
+            secret_key="dev-only-change-me",
+            camera_cred_key="",
+            service_token_cv="dev-cv-token",
+            service_token_camera="dev-camera-token",
+            service_token_telegram="dev-telegram-token",
+            bootstrap_superadmin_password="ChangeMeNow!123",
+            media_signing_key="dev-media-signing-key",
+        )
+        settings.validate_runtime_secrets()
+
+
+def test_production_accepts_strong_custom_secrets():
+    settings = _production_settings()
+    settings.validate_runtime_secrets()
+    prod_alias = _production_settings(env="prod")
+    prod_alias.validate_runtime_secrets()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "needle"),
+    [
+        ("secret_key", "dev-only-change-me", "VG_SECRET_KEY"),
+        ("secret_key", "", "VG_SECRET_KEY"),
+        ("service_token_cv", "dev-cv-token", "VG_SERVICE_TOKEN_CV"),
+        ("service_token_camera", "dev-camera-token", "VG_SERVICE_TOKEN_CAMERA"),
+        ("service_token_telegram", "dev-telegram-token", "VG_SERVICE_TOKEN_TELEGRAM"),
+        ("bootstrap_superadmin_password", "ChangeMeNow!123", "VG_BOOTSTRAP_SUPERADMIN_PASSWORD"),
+        ("media_signing_key", "dev-media-signing-key", "VG_MEDIA_SIGNING_KEY"),
+        ("camera_cred_key", "", "VG_CAMERA_CRED_KEY"),
+        ("camera_cred_key", "replace-with-urlsafe-base64-32-byte-key", "VG_CAMERA_CRED_KEY"),
+    ],
+)
+def test_production_rejects_each_default_secret(field: str, value: str, needle: str):
+    settings = _production_settings(**{field: value})
+    with pytest.raises(ValueError, match=needle):
+        settings.validate_runtime_secrets()
+
+
+def test_non_dev_env_rejects_default_secrets():
+    settings = _production_settings(env="staging", secret_key="dev-only-change-me")
+    with pytest.raises(ValueError, match="VG_SECRET_KEY"):
+        settings.validate_runtime_secrets()
+
+
+def test_create_app_rejects_production_default_secrets(monkeypatch):
+    weak = _production_settings(secret_key="dev-only-change-me")
+    monkeypatch.setattr("backend.app.main.get_settings", lambda: weak)
+    with pytest.raises(ValueError, match="VG_SECRET_KEY"):
+        create_app()
+
+
+# --- VG-SEC-003 camera config least privilege -----------------------------
+
+
+def test_cv_worker_cannot_read_internal_camera_config(client: TestClient, tenants: dict):
+    create_camera(client, tenants["admin_a_token"], name="Least-priv-cam")
+    response = client.get(
+        "/api/v1/internal/cameras/config",
+        headers={
+            "X-Service-Token": "test-cv-token",
+            "X-Service-Name": "cv-worker",
+            "X-Tenant-ID": tenants["a"]["id"],
+        },
+    )
+    assert response.status_code == 403
+    assert CAMERA_PASSWORD not in response.text
+
+
+def test_camera_config_requires_tenant_and_blocks_cross_tenant(client: TestClient, tenants: dict):
+    camera_a = create_camera(client, tenants["admin_a_token"], name="TenantA-config")
+    camera_b = create_camera(client, tenants["admin_b_token"], name="TenantB-config")
+
+    missing_tenant = client.get(
+        "/api/v1/internal/cameras/config",
+        headers={"X-Service-Token": "test-camera-token", "X-Service-Name": "camera-worker"},
+    )
+    assert missing_tenant.status_code == 400
+    assert CAMERA_PASSWORD not in missing_tenant.text
+
+    scoped_a = client.get(
+        "/api/v1/internal/cameras/config",
+        headers={
+            "X-Service-Token": "test-camera-token",
+            "X-Service-Name": "camera-worker",
+            "X-Tenant-ID": tenants["a"]["id"],
+        },
+    )
+    assert scoped_a.status_code == 200
+    ids_a = {item["camera_id"] for item in scoped_a.json()["items"]}
+    assert camera_a["id"] in ids_a
+    assert camera_b["id"] not in ids_a
+    assert all(item["tenant_id"] == tenants["a"]["id"] for item in scoped_a.json()["items"])
+
+    scoped_b = client.get(
+        "/api/v1/internal/cameras/config",
+        headers={
+            "X-Service-Token": "test-camera-token",
+            "X-Service-Name": "camera-worker",
+            "X-Tenant-ID": tenants["b"]["id"],
+        },
+    )
+    assert scoped_b.status_code == 200
+    ids_b = {item["camera_id"] for item in scoped_b.json()["items"]}
+    assert camera_b["id"] in ids_b
+    assert camera_a["id"] not in ids_b
 
 
 # --- License scanner ------------------------------------------------------

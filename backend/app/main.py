@@ -19,6 +19,7 @@ from shared.constants import API_PREFIX
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    settings.validate_runtime_secrets()
     app = FastAPI(title=settings.app_name, version=settings.app_version)
     app.add_middleware(
         CORSMiddleware,

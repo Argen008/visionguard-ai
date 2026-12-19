@@ -38,15 +38,22 @@ def _media_or_404(db: Session, media_id: UUID, tenant_id: UUID | None) -> MediaA
 
 def _resolve_path(media: MediaAsset) -> Path:
     settings = get_settings()
-    path = Path(media.storage_path)
-    if not path.is_absolute():
-        path = settings.storage_path / path
-    if not path.is_file():
-        raise ApiError("media_not_found", "Media file missing", 404)
-    # Tenant isolation: path must contain tenant_id
-    if str(media.tenant_id) not in str(path):
+    root = settings.storage_path.resolve()
+    raw_value = media.storage_path or ""
+    if not raw_value or "\x00" in raw_value:
+        raise ApiError("media_not_found", "Media not found", 404)
+
+    raw = Path(raw_value)
+    candidate = raw.resolve() if raw.is_absolute() else (root / raw).resolve()
+    if candidate == root or not candidate.is_relative_to(root):
         raise ApiError("forbidden", "Media path isolation failed", 403)
-    return path
+
+    relative = candidate.relative_to(root)
+    if not relative.parts or relative.parts[0] != str(media.tenant_id):
+        raise ApiError("forbidden", "Media path isolation failed", 403)
+    if not candidate.is_file():
+        raise ApiError("media_not_found", "Media file missing", 404)
+    return candidate
 
 
 @router.get("/{media_id}/signed-url")
