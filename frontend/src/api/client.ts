@@ -8,11 +8,31 @@ import {
 } from './tokens'
 import type { LoginResponse } from './types'
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
+
+export function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname.trim().toLowerCase())
+}
+
+export function resolveApiBase(configured?: string | null, pageHostname?: string | null): string {
+  const value = configured?.trim()
+  if (!value) return '/api/v1'
+  const trimmed = value.replace(/\/$/, '')
+  const withPrefix = trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`
+  try {
+    const url = new URL(withPrefix, 'http://visionguard.local')
+    const pageHost = (pageHostname ?? (typeof window === 'undefined' ? '' : window.location.hostname)).trim()
+    if (isLoopbackHost(url.hostname) && pageHost && !isLoopbackHost(pageHost)) {
+      return '/api/v1'
+    }
+  } catch {
+    return withPrefix
+  }
+  return withPrefix
+}
+
 export function getApiBase(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
-  if (!configured) return '/api/v1'
-  const trimmed = configured.replace(/\/$/, '')
-  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`
+  return resolveApiBase(import.meta.env.VITE_API_BASE_URL)
 }
 
 export function toQuery(params: Record<string, string | number | boolean | null | undefined>): string {

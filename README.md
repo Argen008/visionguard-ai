@@ -77,7 +77,7 @@ or double-click / run:
 scripts\run_local.bat
 ```
 
-The script creates `.venv` if needed, installs Python and frontend dependencies, copies `.env` files, applies SQLite migrations, starts Backend on `http://127.0.0.1:8000`, and starts the Vite dashboard on `http://127.0.0.1:5173`.
+The script creates `.venv` if needed, installs Python and frontend dependencies, copies `.env` files, applies SQLite migrations, starts Backend on `http://127.0.0.1:8000`, and starts the Vite dashboard on `http://127.0.0.1:5173`. Leave `frontend/.env` `VITE_API_BASE_URL` empty so the UI calls same-origin `/api/v1`.
 
 Manual start (two terminals):
 
@@ -99,6 +99,39 @@ npm run dev
 - OpenAPI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
 On first start, if the database has no users, a superadmin is created from `VG_BOOTSTRAP_SUPERADMIN_EMAIL` / `VG_BOOTSTRAP_SUPERADMIN_PASSWORD` (defaults in `.env.example`: `admin@example.kg` / `ChangeMeNow!123`). Change these before any real deployment.
+
+## Phone and PC (PWA + same Wi-Fi)
+
+VisionGuard AI is a Progressive Web App. After the dashboard is open, Android Chrome / Windows Edge can use **Установить приложение**. On iPhone Safari: **Поделиться → На экран «Домой»**.
+
+The UI talks to relative `/api/v1`. A phone must open the **PC LAN address**, never `127.0.0.1` (that would be the phone itself).
+
+### Open from a phone on the same Wi-Fi
+
+1. Connect the Windows 11 PC and the phone to the **same Wi-Fi**.
+2. From the repository root, start LAN mode:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\run_local.ps1 -Lan
+```
+
+or:
+
+```bat
+scripts\run_phone_and_pc.bat
+```
+
+3. The console prints the PC Wi-Fi address, for example `http://192.168.1.20:8000` and `http://192.168.1.20:5173`.
+4. On the phone browser, open `http://<LAN-IP>:8000` (built UI served by Backend) or `http://<LAN-IP>:5173` (Vite dev server). Log in with the same account as on the PC.
+5. Install the PWA:
+   - **Android (Chrome):** menu → **Установить приложение** / Add to Home screen, or the in-app banner.
+   - **iPhone (Safari):** Share → **На экран «Домой»**.
+   - **Windows 11 (Edge/Chrome):** address-bar install icon, or the in-app **Установить приложение** button.
+
+If the phone cannot connect, allow inbound TCP **8000** and **5173** in Windows Firewall (Private network). Do not expose these ports to the internet.
+
+`frontend/.env.example` leaves `VITE_API_BASE_URL` empty. If an old `.env` still contains `http://localhost:8000`, the client rewrites loopback API URLs to `/api/v1` when the page itself was opened via a LAN IP.
 
 VS Code tasks: **Terminal → Run Task → pytest** or **alembic upgrade**. Launch configuration **VisionGuard Backend** starts uvicorn with `.env`.
 

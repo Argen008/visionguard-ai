@@ -95,63 +95,108 @@ export function CamerasPage() {
         {!camerasQuery.isLoading && cameras.length === 0 ? (
           <EmptyState title="Камеры не добавлены" description="Список пуст, пока администратор не добавит устройство." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
-              <thead className="text-slate-400">
-                <tr>
-                  <th className="px-3 py-2">Название</th>
-                  <th className="px-3 py-2">Вендор</th>
-                  <th className="px-3 py-2">Адрес</th>
-                  <th className="px-3 py-2">Статус</th>
-                  <th className="px-3 py-2">Действия</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cameras.map((camera) => {
-                  const bucket = cameraHealthBucket(camera.status)
-                  return (
-                    <tr key={camera.id} className="border-t border-slate-800">
-                      <td className="px-3 py-2">
-                        <p className="text-white">{camera.name}</p>
-                        <p className="text-xs text-slate-400">{DEVICE_LABELS[camera.device_type]}</p>
-                      </td>
-                      <td className="px-3 py-2">{VENDOR_LABELS[camera.vendor]}</td>
-                      <td className="px-3 py-2">
-                        {camera.host}:{camera.rtsp_port}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge tone={bucket === 'online' ? 'ok' : bucket === 'offline' ? 'danger' : 'warn'}>
-                          {HEALTH_BUCKET_LABELS[bucket]}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex flex-wrap gap-2">
-                          <Link to={`/cameras/${camera.id}/zones`} className="rounded-lg bg-slate-800 px-3 py-2 text-sm">
-                            Зоны
-                          </Link>
-                          {canTestCameras(user?.role) ? (
-                            <Button variant="secondary" onClick={() => testMutation.mutate(camera.id)}>
-                              Проверить соединение
-                            </Button>
-                          ) : null}
-                          {canManageCameras(user?.role) ? (
-                            <>
-                              <Button variant="secondary" onClick={() => setEditing(camera)}>
-                                Изменить
+          <>
+            <div className="space-y-3 md:hidden">
+              {cameras.map((camera) => {
+                const bucket = cameraHealthBucket(camera.status)
+                return (
+                  <article key={camera.id} className="rounded-xl border border-slate-700 bg-slate-950/40 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-white">{camera.name}</p>
+                        <p className="text-xs text-slate-400">
+                          {DEVICE_LABELS[camera.device_type]} · {VENDOR_LABELS[camera.vendor]}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {camera.host}:{camera.rtsp_port}
+                        </p>
+                      </div>
+                      <Badge tone={bucket === 'online' ? 'ok' : bucket === 'offline' ? 'danger' : 'warn'}>
+                        {HEALTH_BUCKET_LABELS[bucket]}
+                      </Badge>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Link to={`/cameras/${camera.id}/zones`} className="inline-flex min-h-11 items-center rounded-lg bg-slate-800 px-3 py-2 text-sm">
+                        Зоны
+                      </Link>
+                      {canTestCameras(user?.role) ? (
+                        <Button variant="secondary" onClick={() => testMutation.mutate(camera.id)}>
+                          Проверить соединение
+                        </Button>
+                      ) : null}
+                      {canManageCameras(user?.role) ? (
+                        <>
+                          <Button variant="secondary" onClick={() => setEditing(camera)}>
+                            Изменить
+                          </Button>
+                          <Button variant="danger" onClick={() => deleteMutation.mutate(camera.id)}>
+                            Удалить
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-full text-left text-sm">
+                <thead className="text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2">Название</th>
+                    <th className="px-3 py-2">Вендор</th>
+                    <th className="px-3 py-2">Адрес</th>
+                    <th className="px-3 py-2">Статус</th>
+                    <th className="px-3 py-2">Действия</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cameras.map((camera) => {
+                    const bucket = cameraHealthBucket(camera.status)
+                    return (
+                      <tr key={camera.id} className="border-t border-slate-800">
+                        <td className="px-3 py-2">
+                          <p className="text-white">{camera.name}</p>
+                          <p className="text-xs text-slate-400">{DEVICE_LABELS[camera.device_type]}</p>
+                        </td>
+                        <td className="px-3 py-2">{VENDOR_LABELS[camera.vendor]}</td>
+                        <td className="px-3 py-2">
+                          {camera.host}:{camera.rtsp_port}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge tone={bucket === 'online' ? 'ok' : bucket === 'offline' ? 'danger' : 'warn'}>
+                            {HEALTH_BUCKET_LABELS[bucket]}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-2">
+                            <Link to={`/cameras/${camera.id}/zones`} className="inline-flex min-h-11 items-center rounded-lg bg-slate-800 px-3 py-2 text-sm">
+                              Зоны
+                            </Link>
+                            {canTestCameras(user?.role) ? (
+                              <Button variant="secondary" onClick={() => testMutation.mutate(camera.id)}>
+                                Проверить соединение
                               </Button>
-                              <Button variant="danger" onClick={() => deleteMutation.mutate(camera.id)}>
-                                Удалить
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                            ) : null}
+                            {canManageCameras(user?.role) ? (
+                              <>
+                                <Button variant="secondary" onClick={() => setEditing(camera)}>
+                                  Изменить
+                                </Button>
+                                <Button variant="danger" onClick={() => deleteMutation.mutate(camera.id)}>
+                                  Удалить
+                                </Button>
+                              </>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
 

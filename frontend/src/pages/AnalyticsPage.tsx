@@ -126,7 +126,7 @@ export function AnalyticsPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={typeSeries}>
                     <CartesianGrid stroke="#1e3a54" />
-                    <XAxis dataKey="type" stroke="#94a3b8" />
+                      <XAxis dataKey="type" stroke="#94a3b8" interval={0} angle={-20} textAnchor="end" height={60} />
                     <YAxis allowDecimals={false} stroke="#94a3b8" />
                     <Tooltip />
                     <Bar dataKey="events" fill="#2dd4bf" />

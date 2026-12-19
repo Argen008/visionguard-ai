@@ -76,7 +76,7 @@ export function UsersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold text-white">Пользователи</h2>
           <p className="text-sm text-slate-400">Роли ограничивают действия в интерфейсе; сервер остаётся источником авторизации.</p>
@@ -88,41 +88,69 @@ export function UsersPage() {
         {usersQuery.error ? <ErrorBanner message={errorMessage(usersQuery.error)} /> : null}
         {users.length === 0 && !usersQuery.isLoading ? <EmptyState title="Пользователи не найдены" /> : null}
         {users.length > 0 ? (
-          <table className="min-w-full text-left text-sm">
-            <thead className="text-slate-400">
-              <tr>
-                <th className="px-3 py-2">Имя</th>
-                <th className="px-3 py-2">Email</th>
-                <th className="px-3 py-2">Роль</th>
-                <th className="px-3 py-2">Статус</th>
-                <th className="px-3 py-2">Действия</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="space-y-3 md:hidden">
               {users.map((item) => (
-                <tr key={item.id} className="border-t border-slate-800">
-                  <td className="px-3 py-2">{item.full_name}</td>
-                  <td className="px-3 py-2">{item.email}</td>
-                  <td className="px-3 py-2">{ROLE_LABELS[item.role]}</td>
-                  <td className="px-3 py-2">
-                    <Badge tone={item.is_active ? 'ok' : 'danger'}>{item.is_active ? 'Активен' : 'Отключён'}</Badge>
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="flex gap-2">
-                      <Button variant="secondary" onClick={() => startEdit(item)}>
-                        Изменить
-                      </Button>
-                      {item.is_active ? (
-                        <Button variant="danger" onClick={() => disableMutation.mutate(item.id)}>
-                          Отключить
-                        </Button>
-                      ) : null}
+                <article key={item.id} className="rounded-xl border border-slate-700 bg-slate-950/40 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-white">{item.full_name}</p>
+                      <p className="truncate text-xs text-slate-400">{item.email}</p>
+                      <p className="mt-1 text-sm text-slate-300">{ROLE_LABELS[item.role]}</p>
                     </div>
-                  </td>
-                </tr>
+                    <Badge tone={item.is_active ? 'ok' : 'danger'}>{item.is_active ? 'Активен' : 'Отключён'}</Badge>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => startEdit(item)}>
+                      Изменить
+                    </Button>
+                    {item.is_active ? (
+                      <Button variant="danger" onClick={() => disableMutation.mutate(item.id)}>
+                        Отключить
+                      </Button>
+                    ) : null}
+                  </div>
+                </article>
               ))}
-            </tbody>
-          </table>
+            </div>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-full text-left text-sm">
+                <thead className="text-slate-400">
+                  <tr>
+                    <th className="px-3 py-2">Имя</th>
+                    <th className="px-3 py-2">Email</th>
+                    <th className="px-3 py-2">Роль</th>
+                    <th className="px-3 py-2">Статус</th>
+                    <th className="px-3 py-2">Действия</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((item) => (
+                    <tr key={item.id} className="border-t border-slate-800">
+                      <td className="px-3 py-2">{item.full_name}</td>
+                      <td className="px-3 py-2">{item.email}</td>
+                      <td className="px-3 py-2">{ROLE_LABELS[item.role]}</td>
+                      <td className="px-3 py-2">
+                        <Badge tone={item.is_active ? 'ok' : 'danger'}>{item.is_active ? 'Активен' : 'Отключён'}</Badge>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex gap-2">
+                          <Button variant="secondary" onClick={() => startEdit(item)}>
+                            Изменить
+                          </Button>
+                          {item.is_active ? (
+                            <Button variant="danger" onClick={() => disableMutation.mutate(item.id)}>
+                              Отключить
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : null}
       </Card>
       <Modal title={editing ? 'Редактирование пользователя' : 'Новый пользователь'} open={open} onClose={() => setOpen(false)}>

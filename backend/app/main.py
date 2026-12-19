@@ -14,6 +14,7 @@ from backend.app.bootstrap import bootstrap_superadmin, init_db
 from backend.app.config import get_settings
 from backend.app.db import SessionLocal
 from backend.app.errors import ApiError, api_error_handler, http_error_handler, validation_error_handler
+from backend.app.spa import mount_frontend
 from shared.constants import API_PREFIX
 
 
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(telegram.router, prefix=API_PREFIX)
     app.include_router(audit.router, prefix=API_PREFIX)
     app.include_router(system.router, prefix=API_PREFIX)
+    mount_frontend(app)
 
     @app.on_event("startup")
     def _startup() -> None:

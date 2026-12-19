@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="VisionGuard AI">
+  <rect width="512" height="512" rx="96" fill="#07111c"/>
+  <rect x="40" y="40" width="432" height="432" rx="88" fill="#0d1b2a"/>
+  <circle cx="256" cy="256" r="154" fill="#0f766e"/>
+  <circle cx="256" cy="256" r="122" fill="#2dd4bf"/>
+  <circle cx="256" cy="256" r="66" fill="#07111c"/>
+  <circle cx="256" cy="256" r="36" fill="#38bdf8"/>
+  <circle cx="240" cy="240" r="12" fill="#f8fafc"/>
+</svg>

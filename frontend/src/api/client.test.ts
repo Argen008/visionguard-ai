@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiRequest } from './client'
+import { apiRequest, resolveApiBase } from './client'
 import { ApiClientError } from './errors'
 import { clearSession, getAccessToken, setTokens } from './tokens'
 
@@ -68,5 +68,23 @@ describe('API client', () => {
     expect(fetch).toHaveBeenCalledTimes(3)
     const refreshCall = vi.mocked(fetch).mock.calls[1]
     expect(String(refreshCall[0])).toContain('/auth/refresh')
+  })
+})
+
+describe('API base URL', () => {
+  it('defaults to same-origin /api/v1 when VITE_API_BASE_URL is empty', () => {
+    expect(resolveApiBase('', '192.168.1.20')).toBe('/api/v1')
+    expect(resolveApiBase(undefined, 'localhost')).toBe('/api/v1')
+  })
+
+  it('honors an explicit non-loopback VITE_API_BASE_URL', () => {
+    expect(resolveApiBase('https://vg.example.kg', 'vg.example.kg')).toBe('https://vg.example.kg/api/v1')
+    expect(resolveApiBase('https://vg.example.kg/api/v1', 'phone.local')).toBe('https://vg.example.kg/api/v1')
+  })
+
+  it('does not send a phone to its own localhost when the page is opened over LAN', () => {
+    expect(resolveApiBase('http://localhost:8000', '192.168.0.15')).toBe('/api/v1')
+    expect(resolveApiBase('http://127.0.0.1:8000/api/v1', '10.0.0.8')).toBe('/api/v1')
+    expect(resolveApiBase('http://localhost:8000', 'localhost')).toBe('http://localhost:8000/api/v1')
   })
 })

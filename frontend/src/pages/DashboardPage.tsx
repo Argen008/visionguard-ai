@@ -81,7 +81,7 @@ export function DashboardPage() {
       </div>
 
       <Card>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-medium text-white">Состояние камер</h3>
           <Link to="/cameras" className="text-sm text-teal-300">
             Все камеры
@@ -114,7 +114,7 @@ export function DashboardPage() {
       </Card>
 
       <Card>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-lg font-medium text-white">Последние события</h3>
           <Link to="/events" className="text-sm text-teal-300">
             Вся лента

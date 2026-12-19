@@ -13,29 +13,46 @@
   --color-vg-ok: #34d399;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-}
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    min-height: 100dvh;
+  }
 
-body {
-  margin: 0;
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(45, 212, 191, 0.08), transparent 50%),
-    radial-gradient(900px 500px at 100% 0%, rgba(56, 189, 248, 0.07), transparent 45%),
-    var(--color-vg-bg);
-  color: #e2e8f0;
-  font-family: var(--font-sans);
-}
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
 
-* {
-  box-sizing: border-box;
-}
+  body {
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(45, 212, 191, 0.08), transparent 50%),
+      radial-gradient(900px 500px at 100% 0%, rgba(56, 189, 248, 0.07), transparent 45%),
+      var(--color-vg-bg);
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+  }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+  * {
+    box-sizing: border-box;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
 }
