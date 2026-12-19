@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+tests/_runtime/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Media and model weights (never commit)
+storage/**
+!storage/.gitkeep
+backend/storage/**
+services/cv/models/*.onnx
+services/cv/models/*.ort
+!services/cv/models/manifest.json
+
+# IDE
+.idea/
+.vscode/*.log
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Logs
+*.log
+logs/

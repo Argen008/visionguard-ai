@@ -1,0 +1,20 @@
+{
+  "models": [
+    {
+      "name": "yolox_nano",
+      "filename": "yolox_nano.onnx",
+      "source": "https://github.com/Megvii-BaseDetection/YOLOX",
+      "license": "Apache-2.0",
+      "sha256": null,
+      "notes": "Download with scripts/download_yolox_nano.py. Weights are not committed. Do not use ultralytics-exported weights."
+    },
+    {
+      "name": "rtdetr",
+      "filename": "rtdetr.onnx",
+      "source": "RT-DETR official Apache-2.0 export",
+      "license": "Apache-2.0",
+      "sha256": null,
+      "notes": "Optional heavier CPU backend."
+    }
+  ]
+}
