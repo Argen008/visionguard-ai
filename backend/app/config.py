@@ -75,6 +75,7 @@ class Settings(BaseSettings):
     login_rate_limit: int = 20
     login_rate_window_seconds: int = 60
     internal_allow_unscoped_camera_config: bool = False
+    serve_frontend: str = ""
 
     @property
     def is_production(self) -> bool:

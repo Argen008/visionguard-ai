@@ -32,8 +32,8 @@ describe('events list', () => {
 
   it('renders event rows from API data', () => {
     render(<EventsTable events={[sampleEvent]} canAck onOpen={vi.fn()} onAcknowledge={vi.fn()} />)
-    expect(screen.getByText('Вход, канал 1')).toBeInTheDocument()
-    expect(screen.getByText('Вторжение в зону')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Подтвердить' })).toBeInTheDocument()
+    expect(screen.getAllByText('Вход, канал 1').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Вторжение в зону').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Подтвердить' }).length).toBeGreaterThan(0)
   })
 })

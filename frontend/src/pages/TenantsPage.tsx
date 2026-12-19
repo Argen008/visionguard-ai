@@ -35,7 +35,7 @@ export function TenantsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold text-white">Компании</h2>
           <p className="text-sm text-slate-400">Управление тенантами доступно только суперадмину.</p>
@@ -47,7 +47,7 @@ export function TenantsPage() {
         {tenantsQuery.error ? <ErrorBanner message={errorMessage(tenantsQuery.error)} /> : null}
         {tenants.length === 0 && !tenantsQuery.isLoading ? <EmptyState title="Компании ещё не созданы" /> : null}
         {tenants.map((tenant) => (
-          <div key={tenant.id} className="flex items-center justify-between border-t border-slate-800 py-3 first:border-t-0">
+          <div key={tenant.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 py-3 first:border-t-0">
             <div>
               <p className="text-white">{tenant.name}</p>
               <p className="text-xs text-slate-400">

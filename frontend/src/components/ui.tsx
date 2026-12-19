@@ -13,7 +13,7 @@ export function Button({
   }[variant]
   return (
     <button
-      className={`inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
       {...props}
     />
   )
@@ -35,7 +35,7 @@ export function Field({
 }
 
 const controlClass =
-  'w-full rounded-lg border border-slate-600 bg-slate-950/70 px-3 py-2 text-slate-100 outline-none focus:border-teal-400'
+  'min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950/70 px-3 py-2 text-slate-100 outline-none focus:border-teal-400'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={controlClass} {...props} />
@@ -85,8 +85,12 @@ export function Modal({
 }) {
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true">
-      <div className={`max-h-[90vh] w-full overflow-auto rounded-2xl border border-slate-700 bg-[#0d1b2a] p-5 ${wide ? 'max-w-4xl' : 'max-w-xl'}`}>
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true">
+      <div
+        className={`h-[100dvh] w-full overflow-auto border-slate-700 bg-[#0d1b2a] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border sm:p-5 ${
+          wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'
+        }`}
+      >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-white">{title}</h2>
           <Button variant="ghost" onClick={onClose} type="button">
@@ -129,7 +133,7 @@ export function Pagination({
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="mt-4 flex items-center justify-between text-sm text-slate-400">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
       <span>
         {total} записей · стр. {page} из {pages}
       </span>

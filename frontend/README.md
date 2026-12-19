@@ -4,7 +4,7 @@ React 19 + TypeScript + Vite + Tailwind CSS панель оператора. Д�
 
 ## Запуск
 
-Backend должен слушать `http://localhost:8000`.
+Backend должен слушать `http://127.0.0.1:8000`. Оставьте `VITE_API_BASE_URL` пустым: браузер вызывает относительный `/api/v1`, а Vite проксирует `/api` на Backend. Так телефон в той же Wi-Fi сети не обращается к собственному `localhost`.
 
 ```powershell
 cd frontend
@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Откройте [http://localhost:5173](http://localhost:5173). Vite проксирует `/api/v1` на `VITE_API_BASE_URL` (по умолчанию `http://localhost:8000`).
+Откройте [http://127.0.0.1:5173](http://127.0.0.1:5173). Для доступа с телефона используйте `scripts\run_phone_and_pc.bat` и адрес `http://<LAN-IP>:8000` или `:5173`.
 
 ## Сборка и тесты
 

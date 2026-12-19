@@ -32,6 +32,7 @@ os.environ["VG_BOOTSTRAP_SUPERADMIN_PASSWORD"] = "RootPass!123"
 os.environ["VG_MEDIA_SIGNING_KEY"] = "test-media-signing-key"
 os.environ["VG_LOGIN_RATE_LIMIT"] = "1000"
 os.environ["VG_INTERNAL_ALLOW_UNSCOPED_CAMERA_CONFIG"] = "false"
+os.environ.setdefault("VG_SERVE_FRONTEND", "false")
 
 import pytest  # noqa: E402
 

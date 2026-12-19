@@ -117,7 +117,7 @@ export function TelegramPage() {
             {saveMutation.error ? <ErrorBanner message={errorMessage(saveMutation.error)} /> : null}
           </Card>
           <Card className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-medium text-white">Подписки чатов</h3>
               <Button variant="secondary" onClick={() => linkMutation.mutate()}>
                 Получить код привязки

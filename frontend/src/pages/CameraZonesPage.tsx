@@ -115,7 +115,7 @@ export function CameraZonesPage() {
               <button
                 key={zone.id}
                 type="button"
-                className={`w-full rounded-lg border px-3 py-2 text-left text-sm ${selectedId === zone.id ? 'border-teal-400 bg-teal-500/10' : 'border-slate-700'}`}
+                className={`min-h-11 w-full rounded-lg border px-3 py-2 text-left text-sm ${selectedId === zone.id ? 'border-teal-400 bg-teal-500/10' : 'border-slate-700'}`}
                 onClick={() => loadZone(zone)}
               >
                 <p className="text-white">{zone.name}</p>

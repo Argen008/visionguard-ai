@@ -75,14 +75,14 @@ export function EventDetailModal({
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-slate-700 bg-slate-950 p-2">
               {snapshotUrl ? (
-                <img src={snapshotUrl} alt="Снимок события" className="max-h-72 w-full object-contain" />
+                <img src={snapshotUrl} alt="Снимок события" className="max-h-[70dvh] w-full object-contain md:max-h-72" />
               ) : (
                 <p className="py-16 text-center text-sm text-slate-400">Снимок недоступен</p>
               )}
             </div>
             <div className="rounded-xl border border-slate-700 bg-slate-950 p-2">
               {clipUrl ? (
-                <video src={clipUrl} controls className="max-h-72 w-full" />
+                <video src={clipUrl} controls playsInline className="max-h-[70dvh] w-full md:max-h-72" />
               ) : (
                 <p className="py-16 text-center text-sm text-slate-400">Видеоклип недоступен</p>
               )}
@@ -122,7 +122,7 @@ export function EventDetailModal({
               <dd>{event.confidence == null ? '—' : event.confidence.toFixed(2)}</dd>
             </div>
           </dl>
-          <pre className="overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+          <pre className="max-w-full overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
             {JSON.stringify(event.metadata, null, 2)}
           </pre>
           {canAck && event.status === 'new' ? (
